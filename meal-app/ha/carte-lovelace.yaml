@@ -1,0 +1,10 @@
+# Carte à coller dans le tableau de bord (Modifier > Ajouter une carte > Manuel).
+# (La carte Markdown ne gère pas le « toucher », donc le titre est un lien qui ouvre l'app.)
+type: markdown
+content: >
+  ### [🍽️ Lar Duarte](https://meal-app-taupe-ten.vercel.app)
+
+  **Midi :** {{ state_attr('sensor.repas_lar_duarte','midi') }}
+  · **Soir :** {{ state_attr('sensor.repas_lar_duarte','soir') }}
+
+  Demain midi : {{ state_attr('sensor.repas_lar_duarte','demain_midi') }}

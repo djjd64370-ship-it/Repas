@@ -1,0 +1,15 @@
+# À AJOUTER dans configuration.yaml de Home Assistant, puis redémarrer HA.
+# Remplacez VOTRE_CODE par le code secret choisi dans Vercel (variable HA_TOKEN).
+sensor:
+  - platform: rest
+    name: "Repas Lar Duarte"
+    unique_id: repas_lar_duarte
+    resource: "https://meal-app-taupe-ten.vercel.app/api/aujourdhui?token=VOTRE_CODE"
+    scan_interval: 1800        # toutes les 30 minutes
+    value_template: "{{ value_json.date }}"
+    json_attributes:
+      - midi
+      - soir
+      - demain_midi
+      - demain_soir
+      - texte

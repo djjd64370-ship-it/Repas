@@ -1,0 +1,8 @@
+1) Vercel > votre projet > Settings > Environment Variables, ajouter 3 variables :
+   FIREBASE_EMAIL    = l'email de connexion de l'app
+   FIREBASE_PASSWORD = son mot de passe
+   HA_TOKEN          = un code secret de votre choix (ex. lar-duarte-7391)
+   Puis Deployments > Redeploy.
+2) Tester dans un navigateur :
+   https://meal-app-taupe-ten.vercel.app/api/aujourdhui?token=VOTRE_CODE
+3) Home Assistant : coller configuration.yaml (en mettant le code) puis la carte carte-lovelace.yaml.
