@@ -328,7 +328,7 @@ function MealApp({ user }) {
       setBought(next);
       deleteNestedField(`bought.${itemKey}`);
     } else {
-      saveBought({ ...bought, [itemKey]: { at: Date.now(), sources: sourceIds } });
+      saveBought({ ...bought, [itemKey]: { at: Date.now(), sources: sourceIds, v: 2 } });
     }
   }
   function saveAssignedTo(at) {
@@ -552,12 +552,18 @@ function MealApp({ user }) {
           const key = ing.name.trim().toLowerCase() + "|" + (ing.unit || "");
           const qty = parseFloat(ing.qty) || 0;
           if (!shoppingMap.has(key)) {
-            shoppingMap.set(key, { name: ing.name.trim(), unit: ing.unit, qty: 0, days: [], manualIds: [], sourceIds: [] });
+            shoppingMap.set(key, { name: ing.name.trim(), unit: ing.unit, qty: 0, days: [], manualIds: [], sourceIds: [], slotInfo: [] });
           }
           const entry = shoppingMap.get(key);
           entry.qty += qty;
           if (!entry.days.some((x) => x.dateKey === dateKey)) entry.days.push({ dateKey, label });
-          if (!entry.sourceIds.includes(rid)) entry.sourceIds.push(rid);
+          // Une « source » = un repas précis (recette + jour + midi/soir), pas seulement la recette :
+          // ainsi la même recette remise au menu un autre jour compte comme un nouveau besoin.
+          const slotId = rid + "@" + dateKey + "-" + meal;
+          if (!entry.sourceIds.includes(slotId)) {
+            entry.sourceIds.push(slotId);
+            entry.slotInfo.push({ id: slotId, rid, dateKey });
+          }
         });
       });
     });
@@ -567,12 +573,15 @@ function MealApp({ user }) {
     const key = item.name.trim().toLowerCase() + "|" + (item.unit || "");
     const qty = parseFloat(item.qty) || 0;
     if (!shoppingMap.has(key)) {
-      shoppingMap.set(key, { name: item.name.trim(), unit: item.unit, qty: 0, days: [], manualIds: [], sourceIds: [] });
+      shoppingMap.set(key, { name: item.name.trim(), unit: item.unit, qty: 0, days: [], manualIds: [], sourceIds: [], slotInfo: [] });
     }
     const entry = shoppingMap.get(key);
     entry.qty += qty;
     entry.manualIds.push(item.id);
-    if (!entry.sourceIds.includes("extra:" + item.id)) entry.sourceIds.push("extra:" + item.id);
+    if (!entry.sourceIds.includes("extra:" + item.id)) {
+      entry.sourceIds.push("extra:" + item.id);
+      entry.slotInfo.push({ id: "extra:" + item.id, rid: null, dateKey: null });
+    }
     if (!entry.days.some((x) => x.dateKey === "0000-00-00")) entry.days.push({ dateKey: "0000-00-00", label: "Achat libre" });
   });
   const shoppingList = Array.from(shoppingMap.entries())
@@ -580,7 +589,18 @@ function MealApp({ user }) {
       const sortedDays = item.days.sort((a, b) => (a.dateKey < b.dateKey ? -1 : 1));
       const itemKey = key; // clé stable (nom+unité) : ne dépend pas de la date, qui peut changer si les repas sont modifiés
       const record = bought[itemKey]; // { at, sources } ou undefined
-      const hasNewSource = !!record && item.sourceIds.some((id) => !(record.sources || []).includes(id));
+      // Nouveau besoin = un repas (ou un achat libre) que l'achat enregistré ne couvrait pas.
+      // Anciens achats (sans v:2) : on ne connaît que les recettes ; on considère couvert un repas de
+      // la même recette prévu dans les 7 jours qui suivaient l'achat, et nouveau au-delà.
+      const recSources = (record && record.sources) || [];
+      const legacyLimit = record && !record.v ? fmtKey(addDays(new Date(record.at), 6)) : null;
+      const hasNewSource =
+        !!record &&
+        item.slotInfo.some((s) => {
+          if (recSources.includes(s.id)) return false;
+          if (legacyLimit && s.rid && recSources.includes(s.rid) && s.dateKey <= legacyLimit) return false;
+          return true;
+        });
       let status = "normal"; // normal | grisé (acheté <24h) | caché (acheté >=24h, aucune nouvelle source)
       if (record && !hasNewSource) {
         status = now - record.at < 24 * 60 * 60 * 1000 ? "bought" : "hidden";
